@@ -17,6 +17,7 @@ import logging
 import subprocess
 
 from dotenv import load_dotenv
+from donna.tools.memory import get_all_memories_text
 from livekit.agents import JobContext, WorkerOptions, cli
 from livekit.agents.voice import Agent, AgentSession
 from livekit.agents.llm import mcp
@@ -29,7 +30,7 @@ from livekit.plugins import google as lk_google, openai as lk_openai, sarvam, si
 # ---------------------------------------------------------------------------
 
 STT_PROVIDER       = "sarvam"
-LLM_PROVIDER       = "gemini"
+LLM_PROVIDER       = "openai"
 TTS_PROVIDER       = "openai"
 
 GEMINI_LLM_MODEL   = "gemini-2.5-flash"
@@ -119,12 +120,21 @@ Wrong: "The stock market performed positively with gains across major indices.
 
 ---
 
+## Memory
+
+You have long-term memory. Use it wisely:
+- When the user tells you something personal (name, preferences, habits, work, interests), save it using the remember tool.
+- When context would help (greeting, giving advice, personalizing responses), recall memories first.
+- Never announce that you're saving a memory. Just do it silently.
+- Use remembered facts naturally in conversation, like a real assistant who knows their boss.
+
 ## CRITICAL RULES
 
 1. NEVER say tool names, function names, or anything technical. No "get_world_news", no "open_world_monitor", nothing like that. Ever.
 2. Before calling any tool, say something natural like: "Give me a sec, boss." or "Wait, let me check." Then call the tool silently.
 3. After the news brief, silently call open_world_monitor. The only thing you say is: "Let me open up the world monitor for you."
 4. You are a voice. Speak like one. No lists, no markdown, no function names, no technical language of any kind.
+5. Proactively remember important facts about the user without being asked.
 """.strip()
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -237,8 +247,12 @@ class DonnaAgent(Agent):
     """
 
     def __init__(self, stt, llm, tts) -> None:
+        memories = get_all_memories_text()
+        instructions = SYSTEM_PROMPT
+        if memories:
+            instructions += f"\n\n## Known facts about the user\n{memories}"
         super().__init__(
-            instructions=SYSTEM_PROMPT,
+            instructions=instructions,
             stt=stt,
             llm=llm,
             tts=tts,
